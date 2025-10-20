@@ -1,0 +1,610 @@
+// HIDE MAX LIST ITEMS JQUERY PLUGIN
+// Version: 1.36
+// Author: Josh Winn
+// Website: www.joshuawinn.com
+// Usage: Free and Open Source. WTFPL: http://sam.zoy.org/wtfpl/
+(function ($) {
+  $.fn.extend({
+    hideMaxListItems: function (options) {
+      // OPTIONS
+      var defaults = {
+        max: 3,
+        speed: 1000,
+        moreText: 'Смотреть все',
+        lessText: 'Свернуть',
+        moreHTML: '<p class="maxlist-more small m-0"><a class="text-dark" href="#"></a></p>', // requires class and child <a>
+      };
+      var options = $.extend(defaults, options);
+
+      // FOR EACH MATCHED ELEMENT
+      return this.each(function () {
+        var $thisList = $(this);
+        var op = options;
+        var totalListItems = $thisList.children("li").length;
+        var speedPerLI;
+
+        // Get animation speed per LI; Divide the total speed by num of LIs. 
+        // Avoid dividing by 0 and make it at least 1 for small numbers.
+        if (totalListItems > 0 && op.speed > 0) {
+          speedPerLI = Math.round(op.speed / totalListItems);
+          if (speedPerLI < 1) {
+            speedPerLI = 1;
+          }
+        } else {
+          speedPerLI = 0;
+        }
+
+        // If list has more than the "max" option
+        if ((totalListItems > 0) && (totalListItems > op.max)) {
+          // Initial Page Load: Hide each LI element over the max
+          $thisList.children("li").each(function (index) {
+            if ((index + 1) > op.max) {
+              $(this).hide(0);
+            } else {
+              $(this).show(0);
+            }
+          });
+
+          // Replace [COUNT] in "moreText" or "lessText" with number of items beyond max
+          var howManyMore = totalListItems - op.max;
+          var newMoreText = op.moreText;
+          var newLessText = op.lessText;
+
+          if (howManyMore > 0) {
+            newMoreText = newMoreText.replace("[COUNT]", howManyMore);
+            newLessText = newLessText.replace("[COUNT]", howManyMore);
+          }
+
+          // Add "Read More" button, or unhide it if it already exists
+          if ($thisList.next(".maxlist-more").length > 0) {
+            $thisList.next(".maxlist-more").show();
+          } else {
+            $thisList.after(op.moreHTML);
+          }
+
+          // READ MORE - add text within button, register click event that slides the items up and down
+          $thisList.next(".maxlist-more")
+            .children("a")
+            .html(newMoreText)
+            .off('click')
+            .on("click", function (e) {
+              var $theLink = $(this);
+
+              // Get array of children past the maximum option 
+              var listElements = $theLink.parent().prev("ul, ol").children("li");
+              listElements = listElements.slice(op.max);
+
+              // Sequentially slideToggle the list items
+              // For more info on this awesome function: http://goo.gl/dW0nM
+              if ($theLink.html() == newMoreText) {
+                $(this).html(newLessText);
+                var i = 0;
+                (function () {
+                  $(listElements[i++] || []).slideToggle(speedPerLI, arguments.callee);
+                })();
+              } else {
+                $theLink.html(newMoreText);
+                var i = listElements.length - 1;
+                (function () {
+                  $(listElements[i--] || []).slideToggle(speedPerLI, arguments.callee);
+                })();
+              }
+
+              // Prevent Default Click Behavior (Scrolling)
+              e.preventDefault();
+            });
+        } else {
+          // LIST HAS LESS THAN THE MAX
+          // Hide "Read More" button if it's there
+          if ($thisList.next(".maxlist-more").length > 0) {
+            $thisList.next(".maxlist-more").hide();
+          }
+          // Show all list items that may have been hidden
+          $thisList.children("li").each(function (index) {
+            $(this).show(0);
+          });
+        }
+      });
+    }
+  });
+})(jQuery); // End jQuery Plugin
+
+var javascripts = [];
+var css = [];
+
+function includeJS(path) {
+  for (var i = 0; i < javascripts.length; i++) {
+    if (path == javascripts[i]) {
+      return false;
+    }
+  }
+  javascripts.push(path);
+  $.ajax({
+    url: path,
+    dataType: "script",
+    async: false
+  });
+}
+
+function includeCSS(path) {
+  for (var i = 0; i < css.length; i++) {
+    if (path == css[i]) {
+      return false;
+    }
+  }
+  css.push(path);
+  var ms = document.createElement("link");
+  ms.rel = "stylesheet";
+  ms.href = path;
+  document.getElementsByTagName("head")[0].appendChild(ms);
+}
+
+function productcommentRefreshPage() {
+  window.location.reload();
+}
+
+function centerPosition(object) {
+  object.css('position', 'absolute');
+  var top = ($(window).height() - object.height()) / 2;
+  if (top < 0) {
+    top = 20;
+  }
+  object.css('left', ($(window).width() - object.width()) / 2 + 'px');
+  object.css('top', top + (document.body.scrollTop || document.documentElement.scrollTop) + 'px');
+}
+
+function openModal(object) {
+  overlay();
+  object.fadeIn(300);
+  //object.css('z-index', 2);
+  object.css({
+    'position': 'fixed'
+  });
+  centerPosition(object);
+}
+
+function closeModal(object) {
+  object.fadeOut(300);
+  $("#overlay").eq($("#overlay").length - 1).remove();
+}
+
+function overlay() {
+  var docHeight = $(document).height();
+  $("body").append("<div id='overlay'></div>");
+  $("#overlay").height(docHeight);
+}
+
+function printError(element) {
+  $('#popup_message [name=\'field[' + element.field + ']\'].form-control').addClass('error')
+}
+$('body').on('click', '.sendrequest', function () {
+  var name = $(this).data('name');
+  fancyMsgBox2(name);
+  $.post('/request.html', {
+    name: name
+  }, function (datas) {
+    if (datas.error === false) {
+      var thisFormHtml = datas.formsdata;
+      $('#popup_message').html(thisFormHtml);
+      _form();
+      _pickers();
+    } else {
+      show_alerts('Ошибка ...', 'danger');
+    }
+  }, 'json');
+});
+
+function fancyMsgBox2(title) {
+  var msg = '<div class="padding-6" style="max-width:500px"><div class="text-left h3 border-bottom-1 margin-bottom-0">' + title + '</div>' +
+    '<div id="popup_message">...</div><div id="popup_error"></div></div>';
+  if (!!$.prototype.fancybox) {
+    $.fancybox.open(msg);
+
+  }
+}
+
+function fancyMsgBox(title) {
+  var msg = '<div class="padding-6" style="max-width:500px"><div class="text-left h3 border-bottom-1 margin-bottom-0">' + title + '</div>' +
+    '<div id="popup_message">...</div><div id="popup_error"></div>' +
+    '<div class="modal-footer padding-6"><button type="button" class="btn btn-link" data-dismiss="modal" onclick="$.fancybox.close()">Закрыть</button><button type="button" id="popup_ok" class="btn btn-primary">Отправить</button></div></div>';
+  if (!!$.prototype.fancybox) {
+    $.fancybox.open(msg);
+
+  }
+}
+
+function centerLink(href) {
+  $.post(href, function (data) {
+    $('.widgets').html(data);
+  });
+}
+
+function show_alerts(text, status) {
+  if (status == 'danger') {
+    status = 'error';
+  }
+  if (typeof status == 'undefined') {
+    status = 'success';
+  }
+  _toastr(text, "top-right", status, false);
+}
+
+$(document).ready(function () {
+
+  $(document).on('change', '.form-agreement-yes input', function (e) {
+    if ($(this).is(':checked')) {
+      $(this).parents('form').find('input[type=submit]').attr('disabled', false);
+      $(this).parents('form').find('button[type=submit]').attr('disabled', false);
+      $(this).parents('form').find('button').attr('disabled', false);
+      return;
+    } else {
+      alert("Без согласия на обработку данных мы не можем принять Ваши данные!");
+      $(this).parents('form').find('input[type=submit]').attr('disabled', true);
+      $(this).parents('form').find('button[type=submit]').attr('disabled', true);
+      $(this).parents('form').find('button').attr('disabled', true);
+    }
+
+  });
+
+  $('.editInPage').click(function (e) {
+    e.preventDefault();
+    centerLink($(this).attr('href'));
+  });
+  $('body').append('<a id="toTop" class="to-top" href="#"></a>');
+  $('#alert_mess').hide().fadeIn().delay(5000).fadeOut('slow');
+
+});
+
+function beautyNumber(str) {
+  return String(str).replace(/(\d)(?=(\d\d\d)+([^\d]|$))/g, '$1 ');
+}
+
+function toNumber(str) {
+  return Number(String(str).replace(' ', ''));
+}
+
+$(document).ready(function () {
+
+  $(".main-menu>li>a[href*=#]").on("click", function(e){
+    var anchor = $(this);
+    $('html, body').stop().animate({
+      scrollTop: $(anchor.attr('href')).offset().top
+    }, 777);
+    e.preventDefault();
+    return false;
+  });
+
+  var promoSlider = new Swiper('.promo-slider', {
+    speed: 800,
+    autoplay: {
+      delay: 4000,
+    },
+    //loop: true,
+    watchOverflow: true,
+    navigation: {
+      nextEl: '.swiper-button-next',
+      prevEl: '.swiper-button-prev',
+    },
+    // pagination: {
+    //   el: '.swiper-pagination',
+    // },
+  });
+
+  var sertificate = new Swiper('.sertificate__slider--js', {
+    watchOverflow: true,
+    navigation: {
+      nextEl: '.sertificate__next',
+      prevEl: '.sertificate__prev',
+    },
+    spaceBetween: 59,
+    loop: true,
+    breakpoints: {
+      576: {
+        slidesPerView: 2
+      },
+      992: {
+        slidesPerView: 3
+      },
+      1325: {
+        slidesPerView: 5
+      },
+    }
+  });
+
+  var shopCats = new Swiper('.shop-cats--js', {
+    autoplay: {
+      delay: 4000,
+    },
+    watchOverflow: true,
+    navigation: {
+      nextEl: '.swiper-button-next',
+      prevEl: '.swiper-button-prev',
+    },
+    spaceBetween: 30,
+    breakpoints: {
+      768: {
+        slidesPerView: 1
+      },
+      992: {
+        slidesPerView: 2
+      },
+      1200: {
+        slidesPerView: 3
+      },
+    }
+  });
+
+  var servicesSlider = new Swiper('.services--js', {
+    autoplay: {
+      delay: 4000,
+    },
+    watchOverflow: true,
+    navigation: {
+      nextEl: '.swiper-button-next',
+      prevEl: '.swiper-button-prev',
+    },
+    spaceBetween: 30,
+    breakpoints: {
+      768: {
+        slidesPerView: 1
+      },
+      992: {
+        slidesPerView: 2
+      },
+      1200: {
+        slidesPerView: 3
+      },
+    }
+  });
+
+  var newsSlider = new Swiper('.news-blog__slider--js', {
+    // autoplay: {
+    //   delay: 4000,
+    // },
+    loop: true,
+    watchOverflow: true,
+    navigation: {
+      nextEl: '.news-blog__next',
+      prevEl: '.news-blog__prev',
+    },
+    spaceBetween: 30,
+    breakpoints: {
+      768: {
+        slidesPerView: 2
+      },
+      992: {
+        slidesPerView: 3
+      },
+      1325: {
+        slidesPerView: 4
+      },
+    }
+  });
+
+
+  var swiperOptionsShopItems = eval('(' + $('.shop-items').attr('data-swiper') + ')');
+  var containerShopItems = $('.shop-items');
+  if (containerShopItems.length > 0) {
+    var shopItemsSlider = new Swiper('.shop-items', {
+      navigation: {
+        nextEl: '.swiper-button-next',
+        prevEl: '.swiper-button-prev',
+      },
+      observer: true,
+      observeParents: true,
+      watchOverflow: true,
+      autoplay: {
+        delay: swiperOptionsShopItems.autoplay,
+      },
+      slidesPerView: swiperOptionsShopItems.slidesPerView,
+      spaceBetween: swiperOptionsShopItems.spaceBetween,
+      breakpoints: {
+        768: {
+          slidesPerView: swiperOptionsShopItems.md
+        },
+        992: {
+          slidesPerView: swiperOptionsShopItems.lg
+        },
+        1200: {
+          slidesPerView: swiperOptionsShopItems.xl
+        },
+      }
+    });
+  }
+
+  var relatedProducts = new Swiper('.related-products', {
+    navigation: {
+      nextEl: '.related-products-next',
+      prevEl: '.related-products-prev',
+    },
+    pagination: {
+      el: '.related-products-pagination',
+    },
+    // autoplay: {
+    //   delay: 3000
+    // },
+    slidesPerView: 1,
+    spaceBetween: 30,
+    watchOverflow: true,
+    breakpoints: {
+      768: {
+        slidesPerView: 2
+      },
+      992: {
+        slidesPerView: 3
+      },
+      1200: {
+        slidesPerView: 4
+      },
+    }
+  });
+
+  var brandsSlider = new Swiper('.vendors__slider--js', {
+    // autoplay: {
+    //   delay: 3000
+    // },
+    watchOverflow: true,
+    navigation: {
+      nextEl: '.vendors__arrow-next',
+      prevEl: '.vendors__arrow-prev',
+    },
+    pagination: {
+      el: '.vendors__pagination',
+    },
+    //loop: true,
+    spaceBetween: 15,
+    breakpoints: {
+      575: {
+        slidesPerView: 2,
+      },
+      768: {
+        slidesPerView: 3,
+      },
+      992: {
+        slidesPerView: 4,
+      },
+      1200: {
+        slidesPerView: 7,
+      },
+      1325: {
+        slidesPerView: 9,
+      },
+    }
+  });
+
+  //Мега меню
+  $('.menu-hover-1').mouseover(function () {
+    $('#menu-hover-1').addClass('shop-menu--show');
+  });
+
+  $('.menu-hover-1').mouseleave(function () {
+    $('#menu-hover-1').removeClass('shop-menu--show');
+  });
+
+  $('#menu-hover-1').mouseover(function () {
+    $(this).not('.shop-menu--show').addClass('shop-menu--show');
+  });
+
+  $('#menu-hover-1').mouseleave(function () {
+    $(this).removeClass('shop-menu--show');
+  });
+
+  // Одинаковая высота блоков
+  $('.equal-height').matchHeight();
+
+
+  //Promo Counter
+  function getTimeRemaining(endtime) {
+    var t = Date.parse(endtime) - Date.parse(new Date());
+    var seconds = Math.floor((t / 1000) % 60);
+    var minutes = Math.floor((t / 1000 / 60) % 60);
+    var hours = Math.floor((t / (1000 * 60 * 60)) % 24);
+    var days = Math.floor(t / (1000 * 60 * 60 * 24));
+    return {
+      'total': t,
+      'days': days,
+      'hours': hours,
+      'minutes': minutes,
+      'seconds': seconds
+    };
+  }
+
+  function initializeClock(id, endtime) {
+    var clock = document.getElementById(id);
+    var daysSpan = clock.querySelector('.days');
+    var hoursSpan = clock.querySelector('.hours');
+    var minutesSpan = clock.querySelector('.minutes');
+    //var secondsSpan = clock.querySelector('.seconds');
+
+    function updateClock() {
+      var t = getTimeRemaining(endtime);
+
+      daysSpan.innerHTML = t.days;
+      hoursSpan.innerHTML = ('0' + t.hours).slice(-2);
+      minutesSpan.innerHTML = ('0' + t.minutes).slice(-2);
+      //secondsSpan.innerHTML = ('0' + t.seconds).slice(-2);
+
+      if (t.total <= 0) {
+        clearInterval(timeinterval);
+      }
+    }
+
+    updateClock();
+    var timeinterval = setInterval(updateClock, 1000);
+  }
+
+  var deadline = new Date(Date.parse(new Date()) + 1090 * 2 * 60 * 60 * 1000);
+
+  var containerCountdown = $('#countdown');
+
+  if (containerCountdown.length > 0) {
+    initializeClock('countdown', deadline);
+  }
+
+  var galleryThumbs = new Swiper('.gallery-thumbs', {
+    spaceBetween: 17,
+    slidesPerView: 2,
+    //freeMode: true,
+    watchSlidesVisibility: true,
+    watchSlidesProgress: true,
+    watchOverflow: true,
+    navigation: {
+      nextEl: '.gallery-thumbs__next',
+      prevEl: '.gallery-thumbs__prev',
+    },
+    breakpoints: {
+      576: {
+        slidesPerView: 3,
+      },
+      992: {
+        slidesPerView: 5,
+      },
+    }
+  });
+
+  var galleryTop = new Swiper('.gallery-top', {
+    spaceBetween: 10,
+    watchOverflow: true,
+    thumbs: {
+      swiper: galleryThumbs
+    }
+  });
+
+  $("a.product__chars-show-more[href^=#]").click(function (e) {
+    e.preventDefault();
+    var dest = $(this).attr('href');
+    $('html,body').animate({
+      scrollTop: $(dest).offset().top
+    }, 'slow');
+  });
+
+  const meneEl = document.querySelector('#my-menu');
+  const menu = new MmenuLight(meneEl, '(max-width: 1199px)');
+
+  const navigator = menu.navigation();
+  const drawer = menu.offcanvas();
+
+  if (document.querySelector('a[href="#my-menu"]')) {
+    document.querySelector('a[href="#my-menu"]').addEventListener('click', (evnt) => {
+      evnt.preventDefault();
+      drawer.open();
+    });
+  }
+
+  $('.mega-menudropdown > a').attr("href", "/shop");
+
+  // $(window).on("load resize",function(e){
+  //   if($(window).width() < 1199) {
+  //     $('#mainmenu li').removeClass('dropdown');
+  //     $('#mainmenu ul').removeClass('dropdown-menu');
+  //     $('#mainmenu a').removeClass('dropdown-toggle');
+  //   }
+  // });
+
+  // Если в хлебных крошках делаем бэкграунд с заголовком.
+  // $('.head-bg__title').replaceWith($('.page-title'));
+
+  //Скрыть список
+  //$('.test ul').hideMaxListItems({ 'max':3, 'speed':500, 'moreText':'Показать еще ([COUNT])' });
+
+}); // jquery end

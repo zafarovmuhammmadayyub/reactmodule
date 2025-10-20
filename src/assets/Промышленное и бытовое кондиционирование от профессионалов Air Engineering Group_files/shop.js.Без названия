@@ -1,0 +1,694 @@
+/*
+ * OOO DIKVI  - DIKVICMS
+ *  Autor By Sysoev A *
+ */
+
+$(document).ready(function () {
+	initDopImages();
+	Compare.afterFunc();
+	blockHover();
+	quick_view();
+	_wishlist();
+	_initCart();
+	//initHeightProperty()
+});
+
+function _initCart() {
+
+	$('li.quick-cart>a').click(function (e) {
+		e.stopPropagation();
+		if ($(window).width() >= '500') {
+			e.preventDefault();
+			$('.basket-wrap').toggleClass("basket-open");
+		}
+	});
+	if (jQuery('li.quick-cart>a').size() != 0) {
+		jQuery('li.quick-cart').on('click', function (e) {
+			if (jQuery('li.quick-cart div.quick-cart-box_smarty').is(":visible")) {
+				return;
+			}
+			e.stopPropagation();
+		});
+		jQuery('body').on('click', function (e) {
+			if ($(e.target).closest(".quick-cart").length)
+				return;
+			if (jQuery('.basket-wrap').is(".basket-open")) {
+				jQuery('.basket-wrap').toggleClass("basket-open");
+			}
+		});
+	}
+}
+function getImgPath(id_item) {
+	var newdir = '/upload/product';
+	var newsubdir = '';
+	var str_id_image = String(id_item);
+	for ($w = 0; $w < str_id_image.length; $w++) {
+		newsubdir += '/' + str_id_image[$w];
+	}
+	newdir += newsubdir;
+	return newdir + '/';
+}
+
+function initDopImages() {
+	$('.shop-item-image').hover(function () {
+		var e = $(this).find('img');
+		e.data('originalSrc', e.attr('src'));
+		e.attr('src', e.attr('data-rollover'));
+	}, function () {
+		var e = $(this).find('img');
+		e.attr('src', e.data('originalSrc'));
+	});
+}
+
+var Compare = {
+	compare: Array(),
+	expire: 2,
+	init: function () {
+		if ($.cookie('compare')) {
+			this.compare = JSON.parse($.cookie('compare'));
+		}
+	},
+	add: function (id) {
+		this.init();
+		var good = this.find(id);
+		if (good !== false) {
+			show_alerts('Этот товар был добавлен ранее в сравнение', 'danger');
+			return;
+		}
+		if (id) {
+			this.compare.push({ 'id': id });
+			show_alerts('Товар добавлен в сравнение');
+		}
+		$.cookie('compare', JSON.stringify(this.compare), { path: '/', expires: this.expire });
+		this.afterFunc();
+	},
+	remove: function (id) {
+		this.init();
+		for (var good in this.compare) {
+			if (this.compare[good].id === id) {
+				this.compare.splice(good, 1);
+			}
+		}
+		$.cookie('compare', JSON.stringify(this.compare), { path: '/', expires: this.expire });
+		show_alerts('Товар удален из сравнения');
+		this.afterFunc();
+	},
+	find: function (id) {
+		this.init();
+		for (var good in this.compare) {
+			if (this.compare[good].id === id) {
+				return good;
+			}
+		}
+		return false;
+	},
+	afterFunc: function () {
+		this.init();
+		if (Compare.compare.length > 0) {
+			$('#compare span').html(Compare.compare.length);
+		} else {
+			$('#compare span').html(0);
+		}
+	}
+};
+$('body').on('click', '.easyPay', function () {
+	var form_id = $(this).data('item_id');
+	var data = $(this).parents('form').formSerialize();
+	fancyMsgBox('Быстрая покупка');
+	$.post('/shop/easycart.html', {}, function (datas) {
+		if (datas.error === false) {
+			/*$.fancybox.update();*/
+			var img = '<img src="' + $('#image-block img:eq(0)').prop('src') + '" class="img-responsive" />';
+			var price = '<div class="h2 text-center">' + $('#form_product .product__full-price').html() + '</div>';
+			$('#popup_message').html('<div class="row"><div class="col-sm-3 mb-3 mb-sm-0">' + img + '</div><div class="col-sm-9">' + datas.html + '</div></div>' + price + '');
+			_form();
+			//$.fancybox.update();
+			/* $("#phone").ForceNumericOnly();*/
+			var to_send = false;
+			if ($('#name').val().length > 3) {
+				$('#name').parents('.form-group').addClass('has-success').removeClass('has-warning');
+				to_send = true;
+			} else {
+				$('#name').parents('.form-group').addClass('has-warning');
+				to_send = false;
+			}
+			if ($('#phone').val().length > 3) {
+				$('#phone').parents('.form-group').addClass('has-success').removeClass('has-warning');
+				to_send = true;
+			} else {
+				$('#phone').parents('.form-group').addClass('has-warning');
+				to_send = false;
+			}
+			$("#phone, #name").keyup(function (event) {
+				if ($('#name').val().length > 3) {
+					$('#name').parents('.form-group').addClass('has-success').removeClass('has-warning');
+					to_send = true;
+				} else {
+					$('#name').parents('.form-group').addClass('has-warning');
+					to_send = false;
+				}
+				if ($('#phone').val().length > 3) {
+					$('#phone').parents('.form-group').addClass('has-success').removeClass('has-warning');
+					;
+					to_send = true;
+				} else {
+					$('#phone').parents('.form-group').addClass('has-warning');
+					to_send = false;
+				}
+
+			}).keydown(function (event) {
+				if (event.which === 13) {
+					event.preventDefault();
+				}
+			});
+			$('#popup_ok').show().val('Заказать');
+			$('#popup_ok').click(function () {
+				if (!to_send) {
+					return;
+				}
+				var name = $('#name').val();
+				var phone = $('#phone').val();
+				var comment = $('#comment').val();
+				var r = '&pay=1&name=' + name + '&phone=' + phone + '&comment=' + comment;
+				$.post('/shop/easycart.html', data + r, function (data) {
+					$.fancybox.close();
+					if (data.error === false) {
+						show_alerts('Ваша заявка отправлена');
+					} else {
+						show_alerts('Ошибка ...', 'danger');
+					}
+				}, 'json');
+			});
+		} else {
+			show_alerts(data.text, 'danger');
+		}
+	}, 'json');
+});
+$('body').on('click', '.quick', function () {
+	fancyMsgBox('Поторопить магазин');
+	var html = '<fieldset><div class="form-group"><textarea rows="3" id="comment" name="comment" class="form-control" placeholder="Текст сообщения"></textarea></div>' +
+		'<div class="form-group has-warning"><label class="control-label">*После отправки сообщения, статус у заказа станет "Срочный"</label></div>' +
+		'</fieldset>';
+	$('#popup_message').html(html);
+	$('#popup_progress').hide();
+	$('#popup_ok').show().val('Отправить');
+	$('#popup_ok').click(function () {
+		var comment = $('#comment').val();
+		if (comment.length < 10) {
+			show_alerts('Текст сообщения слишком короткий', 'danger');
+			return false;
+		}
+		var r = 'comment=' + comment + '&order=' + $('#section').val();
+		$.post('/shop/quick.html', r, function (data) {
+			$.fancybox.close();
+			if (data.error === false) {
+				show_alerts('Ваша заявка отправлена');
+			} else {
+				show_alerts('Ошибка ...', 'danger');
+			}
+		}, 'json');
+	});
+
+});
+
+$('body').on('click', '.addToCart', function () {
+	var type = $(this).data('type');
+	var data = $(this).parents('form').formSerialize();
+	var this_form = $(this).parents('form');
+
+	if (this_form.find('.var_art_no').length) {
+		if (!this_form.find('.var_art_no').is(':checked')) {
+			this_form.find('#info_vars').popover('show');
+			this_form.find('#info_vars').addClass('has-error');
+			this_form.find('#info_vars .buy-widget').removeClass('hidden');
+			return;
+		} else {
+			this_form.find('#info_vars').addClass('has-success').removeClass('has-error');
+
+		}
+	}
+	// if (type) {
+	// 	flyCart($(this), type);
+	// } else {
+	// 	flyCart();
+	// }
+	$.post('/shop/addtocart', data, function (data) {
+		if (data.error === false) {
+			$('.c_count').html(data.totalCount);
+			$('.c_summ').text(data.totalPrice);
+			if ($('#dsize').length > 0 && data.discount > 0) {
+				$('#dsize').show();
+				$('#dsize .value_dicount').text(data.discount);
+			}
+			dataSmalCart = '';
+			data.items.forEach(printSmalCartData);
+			$('.cart').html(dataSmalCart);
+			showPopCart();
+		} else {
+			show_alerts('Ошибка ...', 'danger');
+		}
+	}, 'json');
+});
+
+
+$('body').on('click', '.additional_cost', function () {
+	var data = $('.additional_cost').serialize();
+	$.post('/shop/addtocart?recount=true', data, function (data) {
+		if (data.error === false) {
+			$('.c_count').html(data.totalCount);
+			$('.c_summ').text(data.totalPrice);
+			if ($('#dsize').length > 0 && data.discount > 0) {
+				$('#dsize').show();
+				$('#dsize .value_dicount').text(data.discount);
+			}
+			dataSmalCart = '';
+			data.items.forEach(printSmalCartData);
+			$('.cart').html(dataSmalCart);
+			reInitTotal();
+		} else {
+			show_alerts('Ошибка ...', 'danger');
+		}
+	}, 'json');
+});
+
+
+function showPopCart() {
+	var html = '<div class=""><div class="h3 text-center">Товар добавлен в корзину</div>' +
+  '<div class="row">' +
+  '<div class="col-lg-6 mb-4 mb-lg-0">' +
+  '<a rel="nofollow" data-fancybox-close href="#" class="btn btn-outline-primary d-flex" style="background-color:transparent !important; color: #16969B !important">Продолжить покупки</a></div>' +
+  '<div class="col-lg-6">' +
+  '<a rel="nofollow" title="Оформить заказ" href="/shop/order.html" class="btn btn-primary d-flex">Оформить заказ</a></div>' +
+  '</div></div>';
+	$.fancybox.open(html);
+}
+// function flyCart(buttonClick, wrapName) {
+
+// 	if (!wrapName) {
+// 		wrapName = $('#image-block .gallegy img:eq(0)');
+// 	} else {
+// 		wrapName = buttonClick.parents(wrapName).find('img');
+// 	}
+
+// 	var $css = { 'height': '100%', "opacity": 0.5, "position": "relative", "z-index": 10000 };
+// 	var $transfer = { to: $("#s_cart"), className: "transfer_class" };
+// 	wrapName.effect('transfer', $transfer, 1000);
+// 	$('.transfer_class').html(wrapName.clone().css($css));
+// }
+
+// Удаление из корзины аяксом
+$('body').on('click', '.deleteItemFromCart', function (e) {
+
+	e.preventDefault();
+	var $this = $(this);
+	var itemId = $this.data('delete-item-id');
+	var chars = $this.data('chars');
+	var vari = $this.data('variant');
+	$.ajax({
+		type: "POST",
+		url: "/shop/deletefromcart",
+		data: { action: "cart", delFromCart: 1, itemId: itemId, chars: chars, variant: vari },
+		dataType: "json",
+		cache: false,
+		success: function (response) {
+			if (response.error === false) {
+				var table = $('.cart .deleteItemFromCart[data-chars="' + chars + '"][data-delete-item-id="' + itemId + '"][data-variant="' + vari + '"]').parents('div.clearfix').eq(0).remove();
+				response.totalPrice = response.totalPrice ? response.totalPrice : 0;
+				response.totalCount = response.totalCount ? response.totalCount : 0;
+				$('.c_summ').text(response.totalPrice);
+				$('.c_count').text(response.totalCount);
+				if ($('.cart_row').length > 0) {
+					$('.deleteItemFromCart[data-chars="' + chars + '"][data-delete-item-id="' + itemId + '"][data-variant="' + vari + '"]').parents('.cart_row').addClass("bg-warning").animate({ height: 0 }, 1350, function () {
+						$('.deleteItemFromCart[data-chars="' + chars + '"][data-delete-item-id="' + itemId + '"][data-variant="' + vari + '"]').parents('.cart_row').remove();
+					});
+
+				}
+				initDelivery();
+				if ($('.panel').length == 1 && $('.cart_row').length == 1) {
+					$('#cart_form').remove();
+					$('.panel').remove();
+					$('h1').after('<div class="alert alert-danger">Ваша корзина сейчас пуста.</div>');
+				}
+				if ($('#dsize').length > 0 && response.discount > 0) {
+					$('#dsize').show();
+					$('#dsize .value_dicount').text(response.discount);
+				} else {
+					$('#dsize').hide();
+				}
+			}
+		}
+	});
+	return false;
+});
+
+function printSmalCartData(element) {
+	if (element.chars === null) {
+		element.chars = '';
+	}
+
+	dataSmalCart += '<div class="clearfix rowCart">\
+                <a class="quick-cart-box__link" href="/shop/' + element.seolink + '.html"><img width="45" height="45" alt="" src="' + element.filename + '" /><div class="h6"><span>' + element.count + 'x</span>' + element.title + '</div><small>' + element.price + '</small></a>\
+                <a href="#" class="deleteItemFromCart" title="Удалить" data-delete-item-id="' + element.id + '"  data-chars="' + element.chars + '"  data-variant="' + element.variant + '"><i class="fa fa-times"></i></a>\
+            </div>';
+	/*<small class="cart_chars">' + element.chars + '</small>*/
+	if ($('.panel').length == 1 && $('.cart_row').length >= 1) {
+		$('.deleteItemFromCart[data-chars="' + element.chars + '"][data-delete-item-id="' + element.id + '"][data-variant="' + element.variantId + '"]').parents('.cart_row').find('.cart_item_price').html(element.price);
+		$('.deleteItemFromCart[data-chars="' + element.chars + '"][data-delete-item-id="' + element.id + '"][data-variant="' + element.variantId + '"]').parents('.cart_row').find('.count').val(element.count);
+	}
+
+
+}
+function upCart(buttonClick) {
+	var itemData = buttonClick.closest('.number-spinner').find('input');
+	recountCart(itemData);
+}
+function recountCart(itemData) {
+
+	var qty = itemData.val();
+	var exp = new RegExp("^[0-9]+$");
+	if (exp.test(qty) !== true) {
+		return;
+	}
+	var itemId = itemData.attr('data-item-id');
+	var chars = itemData.attr('data-chars');
+	var vari = itemData.attr('data-variant');
+	var cost = $('.additional_cost').serialize();
+	$.post('/shop/addtocart', $.param({ item_id: itemId, chars: chars, var_art_no: vari, qty: qty, recount: true }) + '&' + cost, function (data) {
+		if (data.error === false) {
+			$('.c_count').html(data.totalCount);
+			$('.c_summ').text(data.totalPrice);
+			if ($('#dsize').length > 0 && data.discount > 0) {
+				$('#dsize').show();
+				$('#dsize .value_dicount').text(data.discount);
+			} else {
+				$('#dsize').hide();
+			}
+			dataSmalCart = '';
+			data.items.forEach(printSmalCartData);
+			$('.cart').html(dataSmalCart);
+			initDelivery();
+		} else {
+			show_alerts('Ошибка ...', 'danger');
+		}
+	}, 'json');
+
+}
+
+function initDelivery() {
+	if ($('#total').length > 0) { /*Нужно проверить доставку*/
+		reInitTotal();
+	}
+}
+$(document).on('change', '.var_art_no', function () {
+	if (!$(this).parents('form').find('.var_art_no').is(':checked')) {
+		$(this).parents('form').find('#info_vars').popover('destroy');
+	}
+	$(this).parents('form').find('#info_vars').addClass('has-success').removeClass('has-error');
+	$(this).parents('form').find('#info_vars .buy-widget').addClass('hidden');
+	//$('#price').html($(this).data('price'));
+});
+$(document).on('change', '.var_art_no_collect', function () {
+	$('.pr' + $(this).data('id')).html($(this).data('price') + ' ');
+});
+
+$(document).on('click', '.number-spinner button', function (e) {
+	var btn = $(this), oldValue = btn.closest('.number-spinner').find('input').val().trim(), newVal = 0;
+	minVal = btn.closest('.number-spinner').find('input').attr('min');
+	if (btn.attr('data-dir') === 'up') {
+		newVal = parseInt(oldValue) + 1;
+	} else {
+		if (oldValue > minVal) {
+			newVal = parseInt(oldValue) - 1;
+		} else {
+			newVal = minVal;
+		}
+	}
+	btn.closest('.number-spinner').find('input').val(newVal);
+
+	if ($('#cart_form').length > 0) {
+		upCart(btn);
+	}
+	return false;
+});
+jQuery.fn.ForceNumericOnly =
+	function () {
+		return this.each(function () {
+			$(this).keydown(function (e) {
+				var key = e.charCode || e.keyCode || 0;
+				return (
+					key === 8 ||
+					key === 9 ||
+					key === 46 ||
+					(key >= 37 && key <= 40) ||
+					(key >= 48 && key <= 57) ||
+					(key >= 96 && key <= 105));
+			});
+		});
+	};
+
+function blockHover(status) {
+	$(document).off('mouseenter').on('mouseenter', '.product_list.grid li .product-container', function (e) {
+		var pcHeight = $(this).parent().outerHeight();
+		var pcPHeight = $(this).parent().find('.button-container').outerHeight() + $(this).parent().find('.availability').outerHeight() + $(this).parent().find('.functional-buttons').outerHeight();
+		$(this).parent().addClass('hovered');
+	});
+	$(document).off('mouseleave').on('mouseleave', '.product_list.grid li .product-container', function () {
+		$(this).parent().removeClass('hovered');
+	});
+}
+function quick_view() {
+	$(document).on('click', '.quick-view:visible, .quick-view-mobile:visible', function (e) {
+		e.preventDefault();
+		var url = this.rel;
+		if (!!$.prototype.fancybox) {
+			// $.fancybox({'autoDimensions': false, 'autoSize': false, 'padding': 10, 'width': 1000, 'height': 610, 'type': 'ajax', 'href': url});
+			$.fancybox.open([
+				{
+					src: url,
+					type: 'ajax'
+				}]);
+			/*_owl_carousel();*/
+
+		}
+	});
+}
+
+$(document).ready(function () {
+	/* Grid List Shop
+***********************************/
+	$("#list").click(function (e) {
+		e.preventDefault();
+		$(this).addClass("active");
+		$("#grid").removeClass("active");
+		$(".shop-item").addClass("shop-list");
+		$("#product_list").removeClass("grid").addClass("list");
+	});
+	$("#grid").click(function (e) {
+		e.preventDefault();
+		$(this).addClass("active");
+		$("#list").removeClass("active");
+		$(".shop-item").removeClass("shop-list");
+		$("#product_list").removeClass("list").addClass("grid");
+	});
+});
+
+$(document).on('change', '.selectProductSort', function (e) {
+	var requestSortProducts = location.href.replace(/\/page-([0-9]*)/gi, '');
+	$.post('/shop/sort', { 'types': $(this).val() }, function (data) {
+		if (data === 'OK') {
+			$.post(requestSortProducts, function (data) {
+				$('.shop_pages .pagination').remove();
+				var h = requestSortProducts;
+				history.replaceState(null, null, h);
+				$('#product_list').html(data.html);
+				//bindGrid();
+				initDopImages();
+			});
+		} else {
+		}
+	});
+});
+$('body').on('click', '.add_to_compare', function () {
+	Compare.add($(this).data('id-product'));
+	$(this).removeClass('add_to_compare');
+	$(this).addClass('delete_compare');
+
+});
+$('body').on('click', '.del_compare', function () {
+	Compare.remove($(this).data('id-product'));
+	centerLink(window.location.href);
+});
+$('body').on('click', '.delete_compare', function () {
+	Compare.remove($(this).data('id-product'));
+	$(this).removeClass('delete_compare');
+	$(this).addClass('add_to_compare');
+});
+function numeric_format(val, thSep, dcSep) {
+	if (!thSep)
+		thSep = ' ';
+	if (!dcSep)
+		dcSep = ',';
+	var res = val.toString();
+	var lZero = (val < 0); // Признак отрицательного числа
+	var fLen = res.lastIndexOf('.'); // До десятичной точки
+	fLen = (fLen > -1) ? fLen : res.length;
+	var tmpRes = res.substring(fLen);
+	var cnt = -1;
+	for (var ind = fLen; ind > 0; ind--) {
+		cnt++;
+		if (((cnt % 3) === 0) && (ind !== fLen) && (!lZero || (ind > 1))) {
+			tmpRes = thSep + tmpRes;
+		}
+		tmpRes = res.charAt(ind - 1) + tmpRes;
+	}
+	return tmpRes.replace('.', dcSep);
+}
+function initHeightProperty() {
+	if ($('.property').height() > 150) {
+		$('<div class="property__more-link"><a href="javascript:">Полное описание</a></div>').insertAfter($('.property'));
+		$('.property').css({ 'height': '125px', 'overflow': 'hidden' });
+	}
+	$('body').on('click', '.shop-product__chars .property__more-link a', function () {
+		var text = $(this).html();
+		if (text === 'Полное описание') {
+			$(this).html('Свернуть');
+			$('.property').css({ 'height': '', 'padding-bottom': '5px' });
+		} else {
+			$(this).html('Полное описание');
+			$('.property').css({ 'height': '125px', 'padding-bottom': '' });
+		}
+	});
+}
+function strip_tags(str) {
+	str = str.toString();
+	return str.replace(/<\/?[^>]+>/gi, '');
+}
+function recountCartAll() {
+	$(".panel-body input").each(function (indx) {
+		var itemData = $(this);
+		var qty = itemData.val();
+		var itemId = itemData.attr('data-item-id');
+		var chars = itemData.attr('data-chars');
+		var vari = itemData.attr('data-variant');
+		$.post('/shop/addtocart', { item_id: itemId, chars: chars, var_art_no: vari, qty: qty, recount: true }, function (data) {
+			if (data.error === false) {
+				$('.c_count').html(data.totalCount);
+				$('.c_summ').text(data.totalPrice);
+				if ($('#dsize').length > 0 && data.discount > 0) {
+					$('#dsize').show();
+					$('#dsize .value_dicount').text(data.discount);
+				}
+				dataSmalCart = '';
+				data.items.forEach(printSmalCartData);
+				$('.cart').html(dataSmalCart);
+				initDelivery();
+			} else {
+				show_alerts('Ошибка ...', 'danger');
+			}
+		}, 'json');
+
+	});
+}
+document.onkeydown = NavigateThrough;
+function NavigateThrough(event) {
+	if (!document.getElementsByClassName) {
+		return;
+	}
+	if (window.event) {
+		event = window.event;
+	}
+	if (event.ctrlKey) {
+		var link = null;
+		var href = null;
+		switch (event.keyCode ? event.keyCode : event.which ? event.which : null) {
+			case 0x25:
+				link = document.getElementsByClassName('prev_page_link')[0];
+				break;
+			case 0x27:
+				link = document.getElementsByClassName('next_page_link')[0];
+				break;
+		}
+		if (link && link.href) {
+			document.location = link.href;
+		}
+		if (href) {
+			document.location = href;
+		}
+	}
+}
+function _wishlist() {
+
+	jQuery("a.add-wishlist").bind("click", function (e) {
+		e.preventDefault();
+		var item_id = jQuery(this).data('item-id');
+		$.ajax({
+			url: '/shop/addwishlist',
+			data: { ajax: "true", item_id: item_id },
+			type: "POST",
+			error: function (XMLHttpRequest, textStatus, errorThrown) {
+				_toastr("Ошбика!", "top-right", "error", false);
+			},
+			success: function (data) {
+				$('#wishlist span').text(data.count);
+				if (data.error == false) {
+					_toastr('В списке ' + data.count + ' шт.', "top-right", "success", false);
+				}
+			}
+		});
+
+	});
+	jQuery("a.remove_wishlist").bind("click", function (e) {
+		e.preventDefault();
+		var item_id = jQuery(this).data('item-id');
+		$.ajax({
+			url: '/shop/addwishlist',
+			data: { ajax: "true", item_id: item_id, qty: 0 },
+			type: "POST",
+			error: function (XMLHttpRequest, textStatus, errorThrown) {
+				_toastr("Ошбика!", "top-right", "error", false);
+			},
+			success: function (data) {
+				if (data.error == false) {
+					$('#wishlist span').text(data.count);
+					_toastr('В списке ' + data.count + ' шт.', "top-right", "success", false);
+				}
+				$('tr#' + item_id).remove();
+
+			}
+		});
+	});
+}
+$(document).ready(function () {
+	if ($('.caption h5').length) {
+		var h = 0;
+		$('.caption h5').each(function (indx, element) {
+			if ($(element).height() > h) {
+				h = $(element).height();
+			}
+		});
+		$('.caption h5').height(h);
+		var h = 0;
+		$('.thumbnail img').each(function (indx, element) {
+			if ($(element).height() > h) {
+				h = $(element).height();
+			}
+		});
+		$('.thumbnail img').height(h);
+	}
+});
+$('body').on('click', '#search_filter_toggler', function () {
+	$('#filter_form .cancel').removeClass('hidden');
+	$('#center_column').addClass('hidden');
+	$('#footer').addClass('hidden');
+});
+$('#filter_form .cancel').on('click', function () {
+	$('#filter_form .cancel').addClass('hidden');
+	$('#center_column').removeClass('hidden');
+	$('#footer').removeClass('hidden-sm-down');
+});
+$('#search_filter_controls .ok').on('click', function () {
+	$('#search_filters_wrapper').addClass('hidden');
+	$('#center_column').removeClass('hidden');
+	$('#footer').removeClass('hidden');
+});
+
